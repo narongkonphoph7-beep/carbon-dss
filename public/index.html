@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Carbon DSS — ระบบสนับสนุนการตัดสินใจลดก๊าซเรือนกระจก</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+<aside class="sidebar">
+  <div class="brand">
+    <div class="brand-mark">CO<sub>2</sub></div>
+    <div>
+      <div class="brand-name">Carbon DSS</div>
+      <div class="brand-sub">Green Office Decision Support</div>
+    </div>
+  </div>
+  <nav>
+    <button class="nav-btn active" data-view="dashboard"><span class="nav-step">แดชบอร์ด</span>ภาพรวมการปล่อย</button>
+    <button class="nav-btn" data-view="records"><span class="nav-step">โมดูล 1</span>Carbon Accounting</button>
+    <button class="nav-btn" data-view="analytics"><span class="nav-step">โมดูล 2</span>Carbon Analytics</button>
+    <button class="nav-btn" data-view="recommend"><span class="nav-step">โมดูล 3</span>Recommendation</button>
+    <button class="nav-btn" data-view="evaluate"><span class="nav-step">โมดูล 4</span>Green Office Evaluation</button>
+  </nav>
+  <div class="sidebar-foot">ค่า EF ตั้งต้นอ้างอิง TGO<br>ตรวจสอบค่าปีล่าสุดก่อนใช้ในงานวิจัย</div>
+</aside>
+
+<main class="content">
+
+  <!-- ========== DASHBOARD ========== -->
+  <section id="view-dashboard" class="view active">
+    <header class="view-head">
+      <h1>ภาพรวมการปล่อยก๊าซเรือนกระจก</h1>
+      <div class="range-picker">
+        <input type="date" id="db-start"> <span>ถึง</span> <input type="date" id="db-end">
+        <button class="btn" id="db-refresh">แสดงผล</button>
+      </div>
+    </header>
+
+    <div class="kpi-row">
+      <div class="kpi"><div class="kpi-label">การปล่อยรวม</div><div class="kpi-value mono" id="kpi-total">–</div><div class="kpi-unit">kgCO<sub>2</sub>e</div></div>
+      <div class="kpi"><div class="kpi-label">เทียบเท่า</div><div class="kpi-value mono" id="kpi-ton">–</div><div class="kpi-unit">tCO<sub>2</sub>e</div></div>
+      <div class="kpi"><div class="kpi-label">Hotspot อันดับ 1</div><div class="kpi-value" id="kpi-hotspot">–</div><div class="kpi-unit" id="kpi-hotspot-share"></div></div>
+      <div class="kpi"><div class="kpi-label">จำนวนรายการข้อมูล</div><div class="kpi-value mono" id="kpi-count">–</div><div class="kpi-unit">รายการ</div></div>
+    </div>
+
+    <div class="card">
+      <h2>สเปกตรัมการปล่อยตามหมวด <span class="hint">แถบส้ม = Carbon Hotspot (สะสม ≤ 80%)</span></h2>
+      <div class="spectrum" id="spectrum"></div>
+      <div class="spectrum-legend" id="spectrum-legend"></div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card"><h2>แนวโน้มรายเดือน</h2><canvas id="chart-trend"></canvas></div>
+      <div class="card"><h2>สัดส่วนตามหมวด</h2><canvas id="chart-donut"></canvas></div>
+    </div>
+  </section>
+
+  <!-- ========== MODULE 1: ACCOUNTING ========== -->
+  <section id="view-records" class="view">
+    <header class="view-head"><h1>Carbon Accounting — บันทึกข้อมูลกิจกรรม</h1></header>
+
+    <div class="card">
+      <h2>เพิ่มข้อมูลกิจกรรม</h2>
+      <div class="form-grid">
+        <label>วันที่ <input type="date" id="rec-date"></label>
+        <label>หมวด
+          <select id="rec-category"></select>
+        </label>
+        <label>ประเภท
+          <select id="rec-subtype"></select>
+        </label>
+        <label>ปริมาณ (<span id="rec-unit">หน่วย</span>)
+          <input type="number" id="rec-amount" min="0" step="0.01" placeholder="0.00">
+        </label>
+        <label class="span-2">หมายเหตุ <input type="text" id="rec-note" placeholder="เช่น บิลค่าไฟเดือน มิ.ย."></label>
+        <div class="form-actions">
+          <div class="calc-preview mono" id="rec-preview">= – kgCO<sub>2</sub>e</div>
+          <button class="btn primary" id="rec-save">บันทึกข้อมูล</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>รายการข้อมูลล่าสุด</h2>
+      <div class="table-wrap">
+        <table id="rec-table">
+          <thead><tr><th>วันที่</th><th>หมวด</th><th>ประเภท</th><th class="num">ปริมาณ</th><th class="num">EF</th><th class="num">kgCO<sub>2</sub>e</th><th>หมายเหตุ</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>ตาราง Emission Factor <span class="hint">คลิกค่าเพื่อแก้ไข (อัปเดตจากประกาศ TGO/API)</span></h2>
+      <div class="table-wrap">
+        <table id="ef-table">
+          <thead><tr><th>หมวด</th><th>รายการ</th><th class="num">EF (kgCO<sub>2</sub>e/หน่วย)</th><th>หน่วย</th><th>แหล่งอ้างอิง</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== MODULE 2: ANALYTICS ========== -->
+  <section id="view-analytics" class="view">
+    <header class="view-head">
+      <h1>Carbon Analytics — วิเคราะห์ Hotspot และปัจจัย</h1>
+      <div class="range-picker">
+        <input type="date" id="an-start"> <span>ถึง</span> <input type="date" id="an-end">
+        <button class="btn" id="an-refresh">วิเคราะห์</button>
+      </div>
+    </header>
+
+    <div class="card">
+      <h2>อันดับ Carbon Hotspot (หลัก Pareto 80/20)</h2>
+      <div class="table-wrap">
+        <table id="hs-table">
+          <thead><tr><th>อันดับ</th><th>หมวด</th><th class="num">kgCO<sub>2</sub>e</th><th class="num">สัดส่วน</th><th class="num">สะสม</th><th>แนวโน้ม</th><th>สถานะ</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card"><h2>การปล่อยรายเดือนแยกตามหมวด</h2><canvas id="chart-stack"></canvas></div>
+  </section>
+
+  <!-- ========== MODULE 3: RECOMMENDATION ========== -->
+  <section id="view-recommend" class="view">
+    <header class="view-head">
+      <h1>Recommendation Engine — มาตรการลดการปล่อย</h1>
+      <div class="range-picker">
+        <input type="date" id="rc-start"> <span>ถึง</span> <input type="date" id="rc-end">
+        <button class="btn" id="rc-refresh">แนะนำมาตรการ</button>
+      </div>
+    </header>
+
+    <div class="card">
+      <h2>มาตรการที่แนะนำ <span class="hint">จัดลำดับตาม Carbon Hotspot ของสำนักงานคุณ</span></h2>
+      <div id="rec-list" class="rec-list"></div>
+    </div>
+
+    <div class="card">
+      <h2>What-if Simulation — จำลองผลก่อนตัดสินใจ</h2>
+      <p class="hint">เลื่อนกำหนด % ที่คาดว่าจะลดได้ในแต่ละหมวด ระบบจะคำนวณผลรวมที่คาดการณ์</p>
+      <div id="sim-sliders" class="sim-grid"></div>
+      <div class="sim-result">
+        <div><div class="kpi-label">ค่าฐาน (Baseline)</div><div class="kpi-value mono" id="sim-base">–</div></div>
+        <div class="sim-arrow">→</div>
+        <div><div class="kpi-label">คาดการณ์หลังมาตรการ</div><div class="kpi-value mono good" id="sim-proj">–</div></div>
+        <div><div class="kpi-label">ลดลง</div><div class="kpi-value mono good" id="sim-save">–</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== MODULE 4: EVALUATION ========== -->
+  <section id="view-evaluate" class="view">
+    <header class="view-head"><h1>Green Office Evaluation — เปรียบเทียบก่อน–หลัง</h1></header>
+
+    <div class="card">
+      <div class="eval-ranges">
+        <fieldset><legend>ช่วงก่อนดำเนินมาตรการ</legend>
+          <input type="date" id="ev-bs"> <span>ถึง</span> <input type="date" id="ev-be">
+        </fieldset>
+        <fieldset><legend>ช่วงหลังดำเนินมาตรการ</legend>
+          <input type="date" id="ev-as"> <span>ถึง</span> <input type="date" id="ev-ae">
+        </fieldset>
+        <button class="btn primary" id="ev-run">เปรียบเทียบผล</button>
+      </div>
+    </div>
+
+    <div id="ev-result" class="hidden">
+      <div class="kpi-row">
+        <div class="kpi"><div class="kpi-label">ก่อนมาตรการ</div><div class="kpi-value mono" id="ev-before">–</div><div class="kpi-unit">kgCO<sub>2</sub>e</div></div>
+        <div class="kpi"><div class="kpi-label">หลังมาตรการ</div><div class="kpi-value mono" id="ev-after">–</div><div class="kpi-unit">kgCO<sub>2</sub>e</div></div>
+        <div class="kpi"><div class="kpi-label">เปลี่ยนแปลง</div><div class="kpi-value mono" id="ev-change">–</div><div class="kpi-unit">%</div></div>
+      </div>
+
+      <div class="card" id="ev-ttest-card">
+        <h2>ผลทดสอบทางสถิติ (Paired t-test, รายเดือน)</h2>
+        <div id="ev-ttest" class="ttest"></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card"><h2>เปรียบเทียบรายหมวด</h2><canvas id="chart-eval"></canvas></div>
+        <div class="card">
+          <h2>รายละเอียดรายหมวด</h2>
+          <div class="table-wrap">
+            <table id="ev-table">
+              <thead><tr><th>หมวด</th><th class="num">ก่อน</th><th class="num">หลัง</th><th class="num">เปลี่ยนแปลง</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div id="toast" class="toast"></div>
+</main>
+
+<script src="js/utils.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
